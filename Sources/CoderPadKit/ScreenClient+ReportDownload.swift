@@ -21,7 +21,7 @@ public extension ScreenClient {
     private nonisolated func reportDataOnce(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let operationID = UUID()
         try await ScreenReportOperationLimiter.shared.acquire(id: operationID)
-        defer { Task { await ScreenReportOperationLimiter.shared.release() } }
+        defer { Task { await ScreenReportOperationLimiter.shared.release(id: operationID) } }
 
         let (data, http) = try await boundedBody(
             for: request,
