@@ -22,7 +22,7 @@ actor ScreenReportOperationLimiter {
 
     private let maximumConcurrentOperations: Int
     private let maximumQueuedOperations: Int
-    private var activeOperations = 0
+    private var grantedOperations: Set<UUID> = []
     private var waiters: [(id: UUID, continuation: CheckedContinuation<Void, any Error>)] = []
 
     init(maximumConcurrentOperations: Int, maximumQueuedOperations: Int = 8) {
@@ -34,8 +34,8 @@ actor ScreenReportOperationLimiter {
 
     public func acquire(id: UUID) async throws {
         try Task.checkCancellation()
-        if activeOperations < maximumConcurrentOperations {
-            activeOperations += 1
+        if grantedOperations.count < maximumConcurrentOperations {
+            grantedOperations.insert(id)
             return
         }
 
@@ -61,7 +61,7 @@ actor ScreenReportOperationLimiter {
         // cancellation won that race, return the transferred slot instead of letting a
         // canceled download proceed to network and disk I/O.
         if Task.isCancelled {
-            release()
+            release(id: id)
             throw CancellationError()
         }
     }
@@ -73,15 +73,14 @@ actor ScreenReportOperationLimiter {
         waiter.continuation.resume(throwing: CancellationError())
     }
 
-    public func release() {
-        while !waiters.isEmpty {
-            let waiter = waiters.removeFirst()
-            waiter.continuation.resume()
-            return
-        }
-        activeOperations -= 1
+    public func release(id: UUID) {
+        guard grantedOperations.remove(id) != nil else { return }
+        guard !waiters.isEmpty else { return }
+        let waiter = waiters.removeFirst()
+        grantedOperations.insert(waiter.id)
+        waiter.continuation.resume()
     }
 
-    var activeOperationCount: Int { activeOperations }
+    var activeOperationCount: Int { grantedOperations.count }
     var queuedOperationCount: Int { waiters.count }
 }

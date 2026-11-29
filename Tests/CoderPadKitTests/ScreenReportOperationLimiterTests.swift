@@ -15,8 +15,10 @@ struct ScreenReportOperationLimiterTests {
             maximumConcurrentOperations: 1,
             maximumQueuedOperations: 1
         )
-        try await limiter.acquire(id: UUID())
-        let waiter = Task { try await limiter.acquire(id: UUID()) }
+        let firstID = UUID()
+        let waiterID = UUID()
+        try await limiter.acquire(id: firstID)
+        let waiter = Task { try await limiter.acquire(id: waiterID) }
         try await waitForQueueSize(1, on: limiter)
 
         let error = await #expect(throws: ScreenReportOperationLimiterError.self) {
@@ -24,9 +26,9 @@ struct ScreenReportOperationLimiterTests {
         }
         #expect(error == .queueFull(limit: 1))
 
-        await limiter.release()
+        await limiter.release(id: firstID)
         try await waiter.value
-        await limiter.release()
+        await limiter.release(id: waiterID)
         #expect(await limiter.activeOperationCount == 0)
     }
 
@@ -36,13 +38,14 @@ struct ScreenReportOperationLimiterTests {
             maximumConcurrentOperations: 1,
             maximumQueuedOperations: 1
         )
-        try await limiter.acquire(id: UUID())
+        let firstID = UUID()
+        try await limiter.acquire(id: firstID)
         let waiterID = UUID()
         let waiter = Task { try await limiter.acquire(id: waiterID) }
         try await waitForQueueSize(1, on: limiter)
 
         waiter.cancel()
-        await limiter.release()
+        await limiter.release(id: firstID)
 
         await #expect(throws: CancellationError.self) {
             try await waiter.value
