@@ -74,12 +74,8 @@ nonisolated enum MockScreenResponses {
         }
         let route = String(path.dropFirst(apiPrefix.count))
 
-        if method == "GET", route == "/me" {
-            return json(200, [
-                "organization_id": "4143ca74-2f0e-4151-90d6-e1428739450b",
-                "recruiter_id": "d959afcb-11b7-4cb4-bd99-0ce50f060e5a",
-                "teams": [["id": "1e671d6c-e2f4-4aef-91e5-d56188b07d51", "name": "Demo team", "is_default": true]]
-            ])
+        if let review = reviewRoute(state: state, method: method, route: route, body: body) {
+            return review
         }
         if let result = campaignRoute(state: state, method: method, route: route, body: body) {
             return result
@@ -293,5 +289,33 @@ nonisolated enum MockScreenResponses {
         } catch {
             preconditionFailure("Invalid built-in mock route: \(pattern)")
         }
+    }
+}
+
+extension MockScreenResponses {
+    nonisolated static func reviewRoute(state: MockScreenState, method: String, route: String, body: Data?) -> Result? {
+        if method == "GET", route == "/me" {
+            return json(200, [
+                "organization_id": "4143ca74-2f0e-4151-90d6-e1428739450b",
+                "recruiter_id": "d959afcb-11b7-4cb4-bd99-0ce50f060e5a",
+                "teams": [["id": "1e671d6c-e2f4-4aef-91e5-d56188b07d51", "name": "Demo team", "is_default": true]]
+            ])
+        }
+        if route.hasPrefix("/campaigns/"), route.hasSuffix("/automation") {
+            if method == "PUT", let body, (try? JSONDecoder().decode(CampaignAutomation.self, from: body)) != nil {
+                state.automationByRoute[route] = body
+            } else if method != "GET" {
+                return malformedJSON()
+            }
+            guard let saved = state.automationByRoute[route] else { return json(200, ["enabled": false]) }
+            return Result(status: 200, body: saved, contentType: "application/json")
+        }
+        if method == "GET", route.hasPrefix("/campaigns/"), route.hasSuffix("/insights") {
+            return json(200, ["scores": ["average": 70]])
+        }
+        if method == "GET", route.hasPrefix("/tests/"), route.hasSuffix("/playback-events") {
+            return json(200, ["events": [["type": "FILE_EDITED", "relative_time_ms": 500, "data": [:]]]])
+        }
+        return nil
     }
 }

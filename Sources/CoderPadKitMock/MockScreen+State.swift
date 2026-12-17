@@ -20,6 +20,7 @@ final nonisolated class MockScreenState: @unchecked Sendable {
     let lock = Mutex(())
 
     /// The configured webhook callback URL, or `nil` when none is set.
+    var automationByRoute: [String: Data] = [:]
     var webhookURL: String?
     /// Sessions created during the session via `POST /campaigns/:id/actions/send`.
     var createdTests: [[String: Any]] = []
