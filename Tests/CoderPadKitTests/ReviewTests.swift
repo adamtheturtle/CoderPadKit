@@ -8,11 +8,15 @@ import Testing
     guard case .preparing = try await client.padArtifacts(padID: "pending"),
           case let .ready(index) = try await client.padArtifacts(padID: "demo"),
           case .preparing = try await client.environmentFile(id: 1, fileID: "pending"),
-          case let .ready(text) = try await client.environmentFile(id: 1, fileID: "a&b")
+          case let .ready(text) = try await client.environmentFile(id: 1, fileID: "a&b+c")
     else { Issue.record("Unexpected preparation state"); return }
     #expect(index.artifacts.first?.kind == "session")
-    #expect(text == "Demo file: a&b")
+    #expect(text == "Demo file: a&b+c")
     await #expect(throws: CoderPadError.self) { try await client.environmentFile(id: 1, fileID: "archived") }
+    let page = try JSONDecoder().decode(ContentPage.self, from: Data(
+        #"{"items":[],"total":0,"next_page":"?cursor=a%2Bb"}"#.utf8
+    ))
+    #expect(page.nextCursor == "a+b")
     let question = ExternalQuestion(id: "sample", language: "python")
     try await client.addExternalQuestion(padID: "demo", question: question)
     #expect(try await client.contentItems(cursor: "cursor").items.isEmpty)

@@ -157,6 +157,16 @@ public nonisolated struct PadFeedbackPage: Decodable, Sendable {
 }
 
 public extension CoderPadClient {
+    /// Opaque cursors and Base64 file identifiers can contain literal plus signs.
+    private func reviewURL(_ path: String, query: [URLQueryItem]) throws -> URL {
+        var parts = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)
+        parts?.queryItems = query
+        let encoded = parts?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        parts?.percentEncodedQuery = encoded
+        guard let url = parts?.url else { throw CoderPadError.decode("Invalid review URL") }
+        return url
+    }
+
     private func reviewBody(_ request: RESTRequest) async throws -> Data? {
         let response = try await URLSessionTransport(session: session).response(for: request)
         switch response.statusCode {
@@ -175,8 +185,8 @@ public extension CoderPadClient {
 
     func environmentFile(id: Int, fileID: String) async throws -> ReviewResult<String> {
         try Self.validatePositiveResourceID(id, kind: "pad environment")
-        let url = baseURL.appending(path: "/api/pad_environments/\(id)/file")
-            .appending(queryItems: [URLQueryItem(name: "file_id", value: fileID)])
+        let query = [URLQueryItem(name: "file_id", value: fileID)]
+        let url = try reviewURL("/api/pad_environments/\(id)/file", query: query)
         let request = try rest.authorizedGET(url, headers: ["Accept": "text/plain, application/json"])
         guard let body = try await reviewBody(request) else { return .preparing }
         guard let text = String(data: body, encoding: .utf8) else { throw CoderPadError.decode("Invalid file text") }
@@ -204,7 +214,7 @@ public extension CoderPadClient {
         if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
         if let updatedSince { query.append(URLQueryItem(name: "updated_since", value: updatedSince)) }
         if let perPage { query.append(URLQueryItem(name: "per_page", value: String(perPage))) }
-        let url = baseURL.appending(path: "/api/content_items").appending(queryItems: query)
+        let url = try reviewURL("/api/content_items", query: query)
         return try await rest.performWithRetry(ContentPage.self, request: rest.authorizedGET(url))
     }
 
@@ -215,7 +225,7 @@ public extension CoderPadClient {
     func organizationFeedback(page: Int = 1, sort: String? = nil) async throws -> PadFeedbackPage {
         var query = [URLQueryItem(name: "page", value: String(page))]
         if let sort { query.append(URLQueryItem(name: "sort", value: sort)) }
-        let url = baseURL.appending(path: "/api/organization/pad_feedbacks").appending(queryItems: query)
+        let url = try reviewURL("/api/organization/pad_feedbacks", query: query)
         return try await rest.performWithRetry(PadFeedbackPage.self, request: rest.authorizedGET(url))
     }
 }
