@@ -18,7 +18,7 @@ nonisolated enum MockResponses {
         path: String,
         query: [String: String] = [:],
         body: Data? = nil,
-        contentType: String? = nil
+        contentType: String? = nil,
     ) -> (Int, Data) {
         // Hold this state's lock so its mutable collections are never read or
         // written by two requests at once. `startLoading()` on the backing
@@ -33,7 +33,7 @@ nonisolated enum MockResponses {
                 path: path,
                 query: query,
                 body: body,
-                contentType: contentType
+                contentType: contentType,
             )
         }
     }
@@ -48,7 +48,7 @@ nonisolated enum MockResponses {
         path: String,
         query: [String: String] = [:],
         body: Data? = nil,
-        contentType: String? = nil
+        contentType: String? = nil,
     ) -> (Int, Data) {
         let normalizedHost = host?.lowercased()
         // Host-specific route tables (#186): Firebase history paths never answer on
@@ -60,12 +60,15 @@ nonisolated enum MockResponses {
             return (404, jsonString(["error": "not handled by mock history host: \(method) \(path)"]))
         }
         if normalizedHost == MockServer.host || normalizedHost == nil {
+            if let result = reviewRoute(method: method, path: path, query: query, body: body) {
+                return result
+            }
             if method == "GET", path == "/api/user" {
                 return (200, jsonString(["status": "OK", "name": "Demo recruiter", "allow_pad_creation": true,
                                          "analytics_id": "demo-analytics"]))
             }
             if let result = padRoute(
-                state: state, method: method, path: path, query: query, body: body
+                state: state, method: method, path: path, query: query, body: body,
             ) {
                 return result
             }
@@ -75,7 +78,7 @@ nonisolated enum MockResponses {
                 path: path,
                 query: query,
                 body: body,
-                contentType: contentType
+                contentType: contentType,
             ) {
                 return result
             }
@@ -93,7 +96,7 @@ nonisolated enum MockResponses {
         method: String,
         path: String,
         query: [String: String],
-        body: Data?
+        body: Data?,
     ) -> (Int, Data)? {
         // Modify a pad: the live API carries the pad id in the URL path
         // (`PUT /api/pads/:id`), with the changed attributes in the body.
@@ -115,7 +118,7 @@ nonisolated enum MockResponses {
                 state.events(forPad: id),
                 query: query,
                 path: path.hasSuffix("/") ? path : path + "/",
-                collectionKey: "events"
+                collectionKey: "events",
             )
         }
 
@@ -154,7 +157,7 @@ nonisolated enum MockResponses {
             return ok(env)
         }
         let known = Set(
-            state.allPads().compactMap { $0["pad_environment_ids"] as? [Int] }.flatMap { $0 }
+            state.allPads().compactMap { $0["pad_environment_ids"] as? [Int] }.flatMap(\.self),
         )
         guard known.contains(idInt) else {
             return (404, jsonString(["status": "error", "message": "environment not found"]))
@@ -219,7 +222,8 @@ nonisolated enum MockResponses {
         // silently become a default pad the way `try? … ?? PadCreate()` used to (#117).
         guard jsonObject(from: body) != nil,
               let body,
-              let create = try? JSONDecoder().decode(PadCreate.self, from: body) else {
+              let create = try? JSONDecoder().decode(PadCreate.self, from: body)
+        else {
             return invalidJSONBodyResponse
         }
         let id = newPadID(state: state)
@@ -229,7 +233,7 @@ nonisolated enum MockResponses {
             padID: id,
             language: language,
             contents: create.contents,
-            questionID: create.questionID
+            questionID: create.questionID,
         )
         if let error = applyProjectPadFiles(create, language: language, environment: &environment) { return error }
         let environmentID = environment["id"] as? Int ?? state.nextEnvironmentID()
@@ -246,7 +250,7 @@ nonisolated enum MockResponses {
             notes: create.notes,
             contents: create.contents,
             environmentIDs: [environmentID],
-            activeEnvironmentID: environmentID
+            activeEnvironmentID: environmentID,
         )
         normalizeProjectPad(&pad, language: language)
         // Reflect the documented create params back into the pad body.
