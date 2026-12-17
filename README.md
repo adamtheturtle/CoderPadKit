@@ -199,13 +199,11 @@ Use structured files when also setting an interviewer access list.
 
 ### Reviewing interviews and assessments
 
-Use `padArtifacts(padID:)` and `environmentFile(id:fileID:)` to distinguish
-`.preparing` from `.ready`. The file ID is the Base64 encoding of the UTF-8 path.
+Use `padArtifacts(padID:)` and `environmentFile(id:fileID:)` to distinguish `.preparing` from `.ready`.
+The file ID is the Base64 encoding of the UTF-8 path.
 Treat artifact URLs as private, temporary credentials.
-Use `contentItems(cursor:)` with the preceding page’s `nextCursor`,
-`contentVocabulary()` for labels, and `organizationFeedback(page:)` for support reports.
+Use `contentItems(cursor:)` with the preceding page’s `nextCursor`, `contentVocabulary()` for labels, and `organizationFeedback(page:)` for support reports.
 Each `addExternalQuestion(padID:question:)` call creates a new environment.
 
-Use `campaignInsights(id:)`, `campaignAutomation(id:)` and
-`playbackEvents(testID:questionID:verbose:)` with a Screen client.
+Use `campaignInsights(id:)`, `campaignAutomation(id:)` and `playbackEvents(testID:questionID:verbose:)` with a Screen client.
 Saving via `setCampaignAutomation(id:automation:)` replaces the complete rule set.
