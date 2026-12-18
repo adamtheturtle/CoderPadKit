@@ -8,6 +8,31 @@ struct ScreenCampaignCreationTests {
     private let questionID = UUID(uuidString: "4143ca74-2f0e-4151-90d6-e1428739450b")!
 
     @Test
+    func campaignOptions() throws {
+        let followUp = UUID()
+        let questions: [ScreenCampaignQuestion] = [
+            .questionWithFollowUp(questionID, followUp: followUp),
+            .randomQuestionSet(.init(domainID: 12))
+        ]
+        let campaign = ScreenCampaignCreation(name: "Test", questions: questions, product: .qualify,
+                                              automation: .init(enabled: false),
+                                              communication: ["subject": .string("Welcome")])
+        let data = try JSONEncoder().encode(campaign)
+        let expected = """
+        {"name":"Test","questions":[{"type":"QUESTION","question_id":"\(questionID)",
+        "blocks":[{"type":"QUESTION","question_id":"\(followUp)"}]},
+        {"type":"RANDOM_QUESTION_SET","configuration":{"domain_id":12}}],
+        "product":"QUALIFY","automation":{"enabled":false},"communication":{"subject":"Welcome"}}
+        """
+        let actual = try JSONDecoder().decode(JSONValue.self, from: data)
+        #expect(actual == (try JSONDecoder().decode(JSONValue.self, from: Data(expected.utf8))))
+        let encoded = try JSONEncoder().encode(questions)
+        #expect(try JSONDecoder().decode([ScreenCampaignQuestion].self, from: encoded) == questions)
+        let invalid = ScreenCampaignQuestion.randomQuestionSet(.init(domain: "Swift", domainID: 12))
+        #expect(throws: (any Error).self) { try JSONEncoder().encode(invalid) }
+    }
+
+    @Test
     func `minimal request omits team defaults and retains question order`() throws {
         let request = ScreenCampaignCreation(name: "Backend", questions: [
             .question(questionID), .randomQuestionSet(ScreenRandomQuestionConfiguration())

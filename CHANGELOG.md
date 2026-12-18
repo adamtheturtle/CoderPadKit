@@ -1,5 +1,10 @@
 # Release notes
 
+## 0.9.0
+
+- Create Screen campaigns with product, automation, communication, random domain IDs and one follow-up per question.
+- Upload temporary PNG, JPEG and GIF test logos alongside project archives.
+
 ## 0.7.2
 
 - Restore the original variant-file initializer overload for callers that reference it as a function value.

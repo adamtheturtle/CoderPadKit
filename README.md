@@ -186,6 +186,10 @@ let settings = campaign.settings
 
 Question selections and settings are Codable, so the returned definition can also seed a new campaign request.
 The demo server retains campaign definitions after creation.
+Use `questionWithFollowUp(_:followUp:)` for one follow-up and choose either `domain` or `domainID` for a random set.
+Campaign creation accepts optional product, automation and communication settings.
+Use `uploadTemporaryFile(_:contentType:)` with `.png`, `.jpeg` or `.gif` for a temporary test logo.
+The original single-argument method still sends a gzip archive.
 
 ### Project pads and environment discovery
 

@@ -6,6 +6,20 @@ import Testing
 
 @Suite("Screen raw archive uploads")
 struct ScreenTemporaryFileTests {
+    @Test(arguments: [ScreenUploadType.png, .jpeg, .gif])
+    func logoUpload(type: ScreenUploadType) async throws {
+        let key = "200-\(UUID().uuidString)"
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [TemporaryFileURLProtocol.self]
+        let client = ScreenClient(apiKey: key, session: URLSession(configuration: config))
+        let content = Data([0, 255, 88])
+        _ = try await client.uploadTemporaryFile(content, contentType: type)
+        let requests = TemporaryFileURLProtocol.requests.withLock { $0.removeValue(forKey: key) ?? [] }
+        #expect(requests.count == 1)
+        #expect(requests.first?.httpBody == content)
+        #expect(requests.first?.value(forHTTPHeaderField: "Content-Type") == type.rawValue)
+    }
+
     @Test(arguments: [200, 400, 403, 500])
     func `upload sends exact binary bytes and never retries failures`(status: Int) async throws {
         let archive = Data([0x1f, 0x8b, 0, 0xff, 0x80, 0])

@@ -3,18 +3,40 @@ import Foundation
 /// An ordered campaign question or randomly selected question set.
 public nonisolated enum ScreenCampaignQuestion: Codable, Hashable, Sendable {
     case question(UUID)
+    case questionWithFollowUp(UUID, followUp: UUID)
     case randomQuestionSet(ScreenRandomQuestionConfiguration)
 
     enum CodingKeys: String, CodingKey {
-        case type, configuration
+        case type, configuration, blocks
         case questionID = "question_id"
+    }
+
+    private struct FollowUp: Codable {
+        enum Kind: String, Codable { case question = "QUESTION" }
+        let type: Kind
+        let questionID: UUID
+
+        enum CodingKeys: String, CodingKey {
+            case type
+            case questionID = "question_id"
+        }
     }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         switch try container.decode(String.self, forKey: .type) {
         case "QUESTION":
-            self = try .question(container.decode(UUID.self, forKey: .questionID))
+            let id = try container.decode(UUID.self, forKey: .questionID)
+            let blocks = try container.decodeIfPresent([FollowUp].self, forKey: .blocks) ?? []
+            guard blocks.count <= 1 else {
+                throw DecodingError.dataCorruptedError(forKey: .blocks, in: container,
+                                                       debugDescription: "Only one follow-up is supported.")
+            }
+            if let block = blocks.first {
+                self = .questionWithFollowUp(id, followUp: block.questionID)
+            } else {
+                self = .question(id)
+            }
         case "RANDOM_QUESTION_SET":
             self = try .randomQuestionSet(container.decode(ScreenRandomQuestionConfiguration.self,
                                                            forKey: .configuration))
@@ -30,7 +52,14 @@ public nonisolated enum ScreenCampaignQuestion: Codable, Hashable, Sendable {
         case let .question(id):
             try container.encode("QUESTION", forKey: .type)
             try container.encode(id, forKey: .questionID)
+        case let .questionWithFollowUp(id, followUp):
+            try container.encode("QUESTION", forKey: .type)
+            try container.encode(id, forKey: .questionID)
+            try container.encode([FollowUp(type: .question, questionID: followUp)], forKey: .blocks)
         case let .randomQuestionSet(configuration):
+            guard configuration.domain == nil || configuration.domainID == nil else {
+                throw CoderPadError.decode("Domain name and ID are mutually exclusive.")
+            }
             guard configuration.includedQuestionIDs == nil || configuration.excludedQuestionIDs == nil else {
                 throw CoderPadError.decode("Included and excluded question IDs are mutually exclusive.")
             }
@@ -42,13 +71,26 @@ public nonisolated enum ScreenCampaignQuestion: Codable, Hashable, Sendable {
 
 /// A campaign create request. Team defaults apply to omitted settings.
 public nonisolated struct ScreenCampaignCreation: Encodable, Hashable, Sendable {
+    public enum Product: String, Codable, Hashable, Sendable {
+        case screen = "SCREEN"
+        case qualify = "QUALIFY"
+    }
+
+    public let product: Product?
+    public let automation: CampaignAutomation?
+    public let communication: [String: JSONValue]?
     public let name: String
     public let questions: [ScreenCampaignQuestion]
     public let settings: ScreenCampaignSettings?
     public let teamID: UUID?
 
     public init(name: String, questions: [ScreenCampaignQuestion],
-                settings: ScreenCampaignSettings? = nil, teamID: UUID? = nil) {
+                settings: ScreenCampaignSettings? = nil, teamID: UUID? = nil,
+                product: Product? = nil, automation: CampaignAutomation? = nil,
+                communication: [String: JSONValue]? = nil) {
+        self.product = product
+        self.automation = automation
+        self.communication = communication
         self.name = name
         self.questions = questions
         self.settings = settings
@@ -56,7 +98,7 @@ public nonisolated struct ScreenCampaignCreation: Encodable, Hashable, Sendable 
     }
 
     enum CodingKeys: String, CodingKey {
-        case name, questions, settings
+        case name, questions, settings, product, automation, communication
         case teamID = "team_id"
     }
 }
