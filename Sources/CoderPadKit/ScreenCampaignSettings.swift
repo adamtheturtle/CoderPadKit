@@ -11,6 +11,7 @@ public nonisolated struct ScreenRandomQuestionConfiguration: Codable, Hashable, 
     }
 
     public let domain: String?
+    public let domainID: Int?
     public let skills: [String]?
     public let questionType: QuestionType?
     public let targetDurationMinutes: Int?
@@ -18,7 +19,7 @@ public nonisolated struct ScreenRandomQuestionConfiguration: Codable, Hashable, 
     public let includedQuestionIDs: [UUID]?
     public let excludedQuestionIDs: [UUID]?
 
-    public init(domain: String? = nil,
+    public init(domain: String? = nil, domainID: Int? = nil,
                 skills: [String]? = nil,
                 questionType: QuestionType? = nil,
                 targetDurationMinutes: Int? = nil,
@@ -26,6 +27,7 @@ public nonisolated struct ScreenRandomQuestionConfiguration: Codable, Hashable, 
                 includedQuestionIDs: [UUID]? = nil,
                 excludedQuestionIDs: [UUID]? = nil) {
         self.domain = domain
+        self.domainID = domainID
         self.skills = skills
         self.questionType = questionType
         self.targetDurationMinutes = targetDurationMinutes
@@ -36,6 +38,7 @@ public nonisolated struct ScreenRandomQuestionConfiguration: Codable, Hashable, 
 
     enum CodingKeys: String, CodingKey {
         case domain
+        case domainID = "domain_id"
         case skills
         case questionType = "question_type"
         case targetDurationMinutes = "target_duration_minutes"

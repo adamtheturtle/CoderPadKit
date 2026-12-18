@@ -18,7 +18,7 @@ public nonisolated struct CampaignInsights: Codable, Sendable {
     public let timeSpentSeconds: JSONValue?
 }
 
-public nonisolated struct CampaignAutomation: Codable, Sendable {
+public nonisolated struct CampaignAutomation: Codable, Hashable, Sendable {
     public var enabled: Bool
     public var rules: [[String: JSONValue]]?
 
